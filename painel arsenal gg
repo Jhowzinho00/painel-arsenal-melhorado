@@ -1,0 +1,162 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "FFH4X ARSENAL",
+   LoadingTitle = "FFH4X - Red Edition",
+   LoadingSubtitle = "by Jhow",
+   ConfigurationSaving = { Enabled = true, FolderName = "FFH4X_Arsenal", FileName = "Config" },
+   
+   KeySystem = true, 
+   KeySettings = {
+      Title = "Sistema de Chave",
+      Subtitle = "Acesso Restrito",
+      Note = "Peça no TikTok: @Jonathan._.", 
+      FileName = "FFH4XKey", 
+      SaveKey = true,
+      GrabKeyFromSite = false,
+      Key = {"tung sahur"} 
+   },
+   
+   Theme = "DarkRed",
+   Size = UDim2.fromOffset(320, 450) -- Ajustado para caber as novas funções
+})
+
+local Tab = Window:CreateTab("Principal", 4483362458) 
+
+-- Variáveis de Controle
+local SpeedEnabled = false
+local SpeedValue = 16
+local JumpEnabled = false
+local JumpValue = 50
+local InfAmmo = false
+local FastGun = false
+local ESPEnabled = false
+local ESP_Names_Enabled = false
+local HeadshotLock = false
+local FOV_Radius = 150 
+local ESP_Objects = {}
+
+-- Serviços
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+--- [ FUNÇÕES DE MOVIMENTAÇÃO ] ---
+RunService.Stepped:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        if SpeedEnabled then
+            LocalPlayer.Character.Humanoid.WalkSpeed = SpeedValue
+        end
+        if JumpEnabled then
+            LocalPlayer.Character.Humanoid.JumpPower = JumpValue
+            LocalPlayer.Character.Humanoid.UseJumpPower = true
+        end
+        -- Infinite Ammo Loop
+        if InfAmmo then
+            local gun = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            if gun and gun:FindFirstChild("Ammo") then gun.Ammo.Value = 999 end
+        end
+    end
+end)
+
+--- [ UI - SEÇÕES ] ---
+
+Tab:CreateSection("--- MOVEMENT (FFH4X) ---")
+Tab:CreateToggle({Name = "SPEED HACK", CurrentValue = false, Callback = function(v) SpeedEnabled = v end})
+Tab:CreateSlider({Name = "SPEED AMOUNT", Range = {16, 200}, Increment = 1, Suffix = " speed", CurrentValue = 50, Callback = function(v) SpeedValue = v end})
+
+Tab:CreateToggle({Name = "JUMP HACK", CurrentValue = false, Callback = function(v) JumpEnabled = v end})
+Tab:CreateSlider({Name = "JUMP POWER", Range = {50, 300}, Increment = 1, Suffix = " power", CurrentValue = 100, Callback = function(v) JumpValue = v end})
+
+Tab:CreateSection("--- WEAPON MODS ---")
+Tab:CreateToggle({Name = "INFINITE AMMO", CurrentValue = false, Callback = function(v) InfAmmo = v end})
+Tab:CreateToggle({Name = "FAST GUN", CurrentValue = false, Callback = function(v) 
+    FastGun = v 
+    for _, weapon in pairs(game:GetService("ReplicatedStorage").Weapons:GetDescendants()) do
+        if weapon.Name == "FireRate" or weapon.Name == "ReloadTime" then
+            weapon.Value = FastGun and 0.01 or weapon.Value
+        end
+    end
+end})
+
+Tab:CreateSection("--- VISUALS & AIM ---")
+Tab:CreateToggle({Name = "ESP BOX COLOR", CurrentValue = false, Callback = function(v) ESPEnabled = v end})
+Tab:CreateToggle({Name = "ESP NAME", CurrentValue = false, Callback = function(v) ESP_Names_Enabled = v end})
+Tab:CreateToggle({Name = "AUTO HEADSHOT", CurrentValue = false, Callback = function(v) HeadshotLock = v end})
+
+--- [ FUNÇÃO ESP ] ---
+local function CreateESP(plr)
+    local objects = {
+        Box = Drawing.new("Square"),
+        Name = Drawing.new("Text")
+    }
+    objects.Box.Filled = false
+    objects.Box.Thickness = 1.5
+    objects.Name.Size = 14
+    objects.Name.Center = true
+    objects.Name.Outline = true
+    ESP_Objects[plr] = objects
+end
+
+--- [ LOOP VISUAL E AIMBOT ] ---
+RunService.RenderStepped:Connect(function()
+    local viewportSize = camera.ViewportSize
+    local closestTarget = nil
+    local maxDistance = FOV_Radius
+
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            if not ESP_Objects[plr] then CreateESP(plr) end
+            local obj = ESP_Objects[plr]
+            local char = plr.Character
+            local hrp = char.HumanoidRootPart
+            local head = char:FindFirstChild("Head")
+            local hum = char:FindFirstChild("Humanoid")
+
+            local vector, onScreen = camera:WorldToViewportPoint(hrp.Position)
+
+            if onScreen and hum and hum.Health > 0 then
+                local color = (plr.TeamColor == LocalPlayer.TeamColor) and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
+                
+                -- Desenhar Box
+                obj.Box.Visible = ESPEnabled
+                if ESPEnabled then
+                    local sizeX, sizeY = 2000 / vector.Z, 2500 / vector.Z
+                    obj.Box.Size = Vector2.new(sizeX, sizeY)
+                    obj.Box.Position = Vector2.new(vector.X - sizeX/2, vector.Y - sizeY/2)
+                    obj.Box.Color = color
+                end
+
+                -- Desenhar Nome
+                obj.Name.Visible = ESP_Names_Enabled
+                if ESP_Names_Enabled then
+                    obj.Name.Text = plr.Name
+                    obj.Name.Position = Vector2.new(vector.X, (vector.Y - (2500/vector.Z)/2) - 15)
+                    obj.Name.Color = Color3.fromRGB(255, 255, 255)
+                end
+
+                -- Seleção de Alvo (Aimbot)
+                if HeadshotLock and plr.TeamColor ~= LocalPlayer.TeamColor then
+                    local screenHead, headVisible = camera:WorldToViewportPoint(head.Position)
+                    if headVisible then
+                        local mouseDistance = (Vector2.new(screenHead.X, screenHead.Y) - Vector2.new(viewportSize.X/2, viewportSize.Y/2)).Magnitude
+                        if mouseDistance < maxDistance then
+                            closestTarget = head
+                            maxDistance = mouseDistance
+                        end
+                    end
+                end
+            else
+                obj.Box.Visible = false
+                obj.Name.Visible = false
+            end
+        end
+    end
+
+    if closestTarget and HeadshotLock then
+        camera.CFrame = CFrame.new(camera.CFrame.Position, closestTarget.Position)
+    end
+end)
+
+Rayfield:Notify({Title = "FFH4X CARREGADO", Content = "Speed e Jump Hacks prontos!", Duration = 3})
